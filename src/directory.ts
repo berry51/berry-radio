@@ -1,6 +1,6 @@
 import { requestUrl } from "obsidian";
 import type { Station } from "./types";
-import { isHlsUrl, isHttpUrl, rankCandidates } from "./query";
+import { isHlsUrl, isHttpUrl, normalizeBitrate, rankCandidates } from "./query";
 
 const MIRRORS = [
 	"https://de1.api.radio-browser.info/json",
@@ -34,18 +34,22 @@ function toStation(raw: Record<string, unknown>): Station | null {
 				.slice(0, 8)
 		: [];
 
+	const codec = text(raw["codec"]);
+
 	return {
 		id: text(raw["stationuuid"]) || url,
 		name,
 		url,
 		tags,
-		codec: text(raw["codec"]),
-		bitrate: num(raw["bitrate"]),
+		codec,
+		bitrate: normalizeBitrate(codec, num(raw["bitrate"])),
 		country: text(raw["country"]),
 		favicon: text(raw["favicon"]),
 		isHls: num(raw["hls"]) === 1 || isHlsUrl(url),
 		ok: num(raw["lastcheckok"]) === 1,
 		clicks: num(raw["clickcount"]),
+		source: "directory",
+		language: text(raw["language"]).toLowerCase(),
 	};
 }
 

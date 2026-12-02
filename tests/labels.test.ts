@@ -43,6 +43,10 @@ describe("describeStation", () => {
 		const text = describeStation({ name: "某台", tags: [], codec: "UNKNOWN", bitrate: 0 });
 		expect(text).toBe("直播电台");
 	});
+
+	it("把 bps 上报的码率显示成 kbps", () => {
+		expect(describeStation({ name: "x", tags: [], codec: "MP3", bitrate: 128000 })).toBe("MP3 · 128kbps");
+	});
 });
 
 describe("primaryCategory", () => {

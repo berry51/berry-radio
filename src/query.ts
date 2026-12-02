@@ -21,6 +21,48 @@ export function isHttpUrl(url: string): boolean {
 
 const DIRECT_CODECS = new Set(["MP3", "AAC", "AAC+", "OGG", "OPUS"]);
 
+/**
+ * 目录里部分台把 bps 当 kbps 上报（实测 128000、512000）。
+ * 超过 32000 的一律视为 bps，折回 kbps；1441（FLAC）与 2560（HLS 电视）不受影响。
+ */
+export function normalizeBitrate(codec: string, raw: number): number {
+	if (!Number.isFinite(raw) || raw <= 0) return 0;
+	return raw >= 32000 ? Math.round(raw / 1000) : raw;
+}
+
+const CHINESE_COUNTRIES = ["China", "Hong Kong", "Taiwan", "Macao", "Macau"];
+const CJK = /[\u4e00-\u9fa5]/;
+
+/**
+ * 中文台判定。目录里大量中文台的 language 字段是空的，只靠字段会把它们漏进国际段，
+ * 因此按 language → 国家 → 台名含汉字 三级兜底。
+ */
+export function isChineseStation(station: Pick<Station, "language" | "country" | "name">): boolean {
+	const language = station.language.toLowerCase();
+	if (language.includes("chinese") || language.includes("cantonese")) return true;
+	if (CHINESE_COUNTRIES.some((country) => station.country.includes(country))) return true;
+	return CJK.test(station.name);
+}
+
+/** 中文在前、国际在后，两段各自保持原有相对顺序。 */
+export function splitByLanguage(stations: Station[]): { chinese: Station[]; intl: Station[] } {
+	const chinese: Station[] = [];
+	const intl: Station[] = [];
+	for (const station of stations) {
+		if (isChineseStation(station)) chinese.push(station);
+		else intl.push(station);
+	}
+	return { chinese, intl };
+}
+
+/**
+ * 是否需要拿台名回目录找同名镜像。精选台用的是核验过的地址，
+ * 回目录只会把它换成同名低码率台，因此排除。
+ */
+export function shouldResolveMirror(station: Station): boolean {
+	return station.source !== "curated";
+}
+
 /** 直连音频流（MP3/AAC 等）在 Obsidian 里比 HLS 稳定得多，排序时加权。 */
 export function isDirectAudio(codec: string): boolean {
 	return DIRECT_CODECS.has((codec || "").toUpperCase());
@@ -42,6 +84,8 @@ function reliabilityScore(station: Station): number {
 	if (station.ok) score += 1000;
 	if (isDirectAudio(station.codec)) score += 300;
 	if (!isHttpUrl(station.url)) score += 100;
+	// 码率只用来在「都能播」的台之间分高低，不足以推翻可播性与编码的排序
+	score += Math.min(normalizeBitrate(station.codec, station.bitrate), 320) * 0.5;
 	score += Math.min(station.clicks, 300);
 	return score;
 }

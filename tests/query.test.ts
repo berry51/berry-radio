@@ -2,11 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
 	buildBlockSource,
 	dedupeByUrl,
+	isChineseStation,
 	isDirectAudio,
 	isHlsUrl,
 	isHttpUrl,
+	normalizeBitrate,
 	normalizeQuery,
 	rankCandidates,
+	shouldResolveMirror,
+	splitByLanguage,
 } from "../src/query";
 import type { Station } from "../src/types";
 
@@ -22,6 +26,8 @@ function station(overrides: Partial<Station> = {}): Station {
 		isHls: overrides.isHls ?? false,
 		ok: overrides.ok ?? true,
 		clicks: overrides.clicks ?? 0,
+		source: overrides.source ?? "directory",
+		language: overrides.language ?? "",
 	};
 }
 
@@ -95,6 +101,59 @@ describe("rankCandidates", () => {
 
 	it("空输入返回空数组", () => {
 		expect(rankCandidates([])).toEqual([]);
+	});
+
+	it("同等情况下一律 320k 排在 64k 前", () => {
+		const low = station({ id: "low", url: "https://a/64.mp3", bitrate: 64 });
+		const high = station({ id: "high", url: "https://a/320.mp3", bitrate: 320 });
+		expect(rankCandidates([low, high])[0].id).toBe("high");
+	});
+});
+
+describe("normalizeBitrate", () => {
+	it("把 bps 上报的码率折回 kbps", () => {
+		expect(normalizeBitrate("MP3", 128000)).toBe(128);
+		expect(normalizeBitrate("AAC", 512000)).toBe(512);
+	});
+
+	it("kbps 值原样保留", () => {
+		expect(normalizeBitrate("MP3", 320)).toBe(320);
+		expect(normalizeBitrate("OGG", 1441)).toBe(1441);
+		expect(normalizeBitrate("UNKNOWN", 2560)).toBe(2560);
+		expect(normalizeBitrate("MP3", 0)).toBe(0);
+	});
+});
+
+describe("isChineseStation", () => {
+	it("language 命中即中文", () => {
+		expect(isChineseStation({ language: "chinese,tibetan", country: "China", name: "x" })).toBe(true);
+		expect(isChineseStation({ language: "cantonese,chinese", country: "Hong Kong", name: "x" })).toBe(true);
+	});
+
+	it("language 为空时按国家兜底", () => {
+		expect(isChineseStation({ language: "", country: "Taiwan, Republic of China", name: "x" })).toBe(true);
+	});
+
+	it("language 与国家都缺失时按 CJK 台名兜底", () => {
+		expect(isChineseStation({ language: "", country: "", name: "上海经典音乐广播" })).toBe(true);
+		expect(isChineseStation({ language: "", country: "The United States Of America", name: "KEXP" })).toBe(false);
+	});
+});
+
+describe("splitByLanguage", () => {
+	it("中文在前、各自保持原有相对顺序", () => {
+		const a = station({ id: "a", name: "KEXP", country: "United States" });
+		const b = station({ id: "b", name: "中国之声", language: "chinese" });
+		const c = station({ id: "c", name: "NTS", country: "United Kingdom" });
+		const d = station({ id: "d", name: "广东音乐之声" });
+		expect(splitByLanguage([a, b, c, d])).toEqual({ chinese: [b, d], intl: [a, c] });
+	});
+});
+
+describe("shouldResolveMirror", () => {
+	it("精选台不做同名镜像回退", () => {
+		expect(shouldResolveMirror(station({ source: "curated" }))).toBe(false);
+		expect(shouldResolveMirror(station({ source: "directory" }))).toBe(true);
 	});
 });
 
