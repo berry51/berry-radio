@@ -28,3 +28,6 @@ export interface PlayerState {
 }
 
 export type ListMode = "browse" | "favorites" | "recent" | "curated";
+
+/** 搜索范围：全球，或限制在用户选的默认地区。 */
+export type SearchScope = "global" | "country";

@@ -34,7 +34,7 @@ export class StationPicker extends SuggestModal<Station> {
 		if (token !== this.token) return [];
 
 		try {
-			const stations = await this.plugin.directory.search({
+			const { stations } = await this.plugin.directory.search({
 				query: trimmed,
 				country: this.plugin.settings.country,
 				limit: 24,

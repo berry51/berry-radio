@@ -202,7 +202,7 @@ export class RadioView extends ItemView {
 		this.renderList();
 
 		try {
-			const stations = await this.plugin.directory.search({
+			const { stations } = await this.plugin.directory.search({
 				query: this.query,
 				country: this.plugin.settings.country,
 				tag: this.tag,
