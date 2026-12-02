@@ -1,5 +1,8 @@
 import { PluginSettingTab, Setting, type App } from "obsidian";
 import type BerryRadioPlugin from "./main";
+import type { SearchScope } from "./types";
+
+export type { SearchScope };
 
 export interface BerryRadioSettings {
 	country: string;
@@ -12,9 +15,22 @@ export interface BerryRadioSettings {
 	enableStatusBar: boolean;
 	/** 笔记内卡片的排版：hero 竖排唱片式，compact 横排紧凑式 */
 	blockLayout: BlockLayout;
+	/** 搜索范围：全球，或限制在默认地区 */
+	scope: SearchScope;
+	/** 最低码率（kbps），0 表示不限；码率未知的台不受此限制 */
+	minBitrate: number;
 }
 
 export type BlockLayout = "hero" | "compact";
+
+/** 最低码率可选项，第二项是显示文案。 */
+export const MIN_BITRATES: ReadonlyArray<readonly [number, string]> = [
+	[0, "不限"],
+	[96, "96kbps"],
+	[128, "128kbps"],
+	[192, "192kbps"],
+	[320, "320kbps"],
+];
 
 export const DEFAULT_SETTINGS: BerryRadioSettings = {
 	country: "CN",
@@ -26,6 +42,8 @@ export const DEFAULT_SETTINGS: BerryRadioSettings = {
 	enablePage: true,
 	enableStatusBar: true,
 	blockLayout: "compact",
+	scope: "global",
+	minBitrate: 128,
 };
 
 export const COUNTRIES: ReadonlyArray<readonly [string, string]> = [
@@ -62,6 +80,11 @@ export function mergeSettings(source: unknown): BerryRadioSettings {
 
 	const volume = typeof raw["volume"] === "number" ? Number(raw["volume"]) : DEFAULT_SETTINGS.volume;
 
+	const minBitrateRaw = Number(raw["minBitrate"]);
+	const minBitrate = MIN_BITRATES.some(([value]) => value === minBitrateRaw)
+		? minBitrateRaw
+		: DEFAULT_SETTINGS.minBitrate;
+
 	return {
 		country: str("country", DEFAULT_SETTINGS.country),
 		defaultStation: str("defaultStation", DEFAULT_SETTINGS.defaultStation),
@@ -72,6 +95,8 @@ export function mergeSettings(source: unknown): BerryRadioSettings {
 		enablePage: bool("enablePage", DEFAULT_SETTINGS.enablePage),
 		enableStatusBar: bool("enableStatusBar", DEFAULT_SETTINGS.enableStatusBar),
 		blockLayout: raw["blockLayout"] === "hero" ? "hero" : "compact",
+		scope: raw["scope"] === "country" ? "country" : "global",
+		minBitrate,
 	};
 }
 
@@ -128,6 +153,33 @@ export class BerryRadioSettingTab extends PluginSettingTab {
 				for (const [code, label] of COUNTRIES) dropdown.addOption(code, label);
 				dropdown.setValue(this.plugin.settings.country).onChange(async (value) => {
 					this.plugin.settings.country = value;
+					this.plugin.directory.clear();
+					await this.plugin.saveSettings();
+					this.plugin.refreshViews();
+				});
+			});
+
+		new Setting(containerEl)
+			.setName("搜索范围")
+			.setDesc("全球会包含各国的高码率音乐台；仅默认地区只列出该地区的电台。")
+			.addDropdown((dropdown) => {
+				dropdown.addOption("global", "全球");
+				dropdown.addOption("country", "仅默认地区");
+				dropdown.setValue(this.plugin.settings.scope).onChange(async (value) => {
+					this.plugin.settings.scope = value === "country" ? "country" : "global";
+					this.plugin.directory.clear();
+					await this.plugin.saveSettings();
+					this.plugin.refreshViews();
+				});
+			});
+
+		new Setting(containerEl)
+			.setName("最低码率")
+			.setDesc("低于该码率的电台不显示。码率未知的台不受限制，避免整片地区被清空。")
+			.addDropdown((dropdown) => {
+				for (const [value, label] of MIN_BITRATES) dropdown.addOption(String(value), label);
+				dropdown.setValue(String(this.plugin.settings.minBitrate)).onChange(async (value) => {
+					this.plugin.settings.minBitrate = Number(value) || 0;
 					this.plugin.directory.clear();
 					await this.plugin.saveSettings();
 					this.plugin.refreshViews();
