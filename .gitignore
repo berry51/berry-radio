@@ -4,3 +4,6 @@ node_modules/
 
 # 设计过程的一次性预览稿，不进仓库
 design-previews/
+
+# 执行计划的账本与简报，不进仓库
+.superpowers/

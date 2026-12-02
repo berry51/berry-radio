@@ -1,5 +1,6 @@
 import { MarkdownRenderChild, setIcon } from "obsidian";
 import type BerryRadioPlugin from "../main";
+import { findCurated } from "../curated";
 import { describeStation, primaryCategory } from "../labels";
 import { StationPicker } from "../ui/picker";
 import { srOnly } from "../ui/a11y";
@@ -127,6 +128,17 @@ export class RadioBlock extends MarkdownRenderChild {
 		}
 
 		this.nameEl.setText(query);
+
+		// 精选台用核验过的固定地址，断网也能解析，不走目录
+		const curated = findCurated(query);
+		if (curated) {
+			this.candidates = [curated];
+			this.applyStation(curated);
+			this.root.setAttribute("data-state", "ready");
+			this.sync(this.plugin.player.snapshot());
+			return;
+		}
+
 		try {
 			const candidates = await this.plugin.directory.resolveCandidates(query, this.plugin.settings.country);
 			if (this.disposed) return;

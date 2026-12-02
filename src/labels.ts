@@ -1,3 +1,5 @@
+import { normalizeBitrate } from "./query";
+
 const TAG_LABELS: Record<string, string> = {
 	music: "音乐",
 	news: "新闻",
@@ -71,7 +73,9 @@ export function describeStation(station: {
 	const tags = formatTags(station.tags, 2).filter((tag) => tag.toLowerCase() !== name);
 	if (tags.length > 0) parts.push(tags.join(" · "));
 	if (station.codec && station.codec.toUpperCase() !== "UNKNOWN") parts.push(station.codec);
-	if (station.bitrate > 0) parts.push(`${station.bitrate}kbps`);
+	// 目录里部分台把 bps 当 kbps 上报，直接拼会显示成 128000kbps
+	const bitrate = normalizeBitrate(station.codec, station.bitrate);
+	if (bitrate > 0) parts.push(`${bitrate}kbps`);
 	return parts.length > 0 ? parts.join(" · ") : "直播电台";
 }
 

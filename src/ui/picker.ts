@@ -1,5 +1,6 @@
 import { SuggestModal, setIcon, type App } from "obsidian";
 import type BerryRadioPlugin from "../main";
+import { CURATED } from "../curated";
 import { describeStation } from "../labels";
 import type { Station } from "../types";
 import { renderArtwork } from "./artwork";
@@ -33,15 +34,25 @@ export class StationPicker extends SuggestModal<Station> {
 		if (trimmed.length > 0) await sleep(180);
 		if (token !== this.token) return [];
 
+		// 精选台置顶，并按台名去掉目录里的重复项
+		const curated = trimmed
+			? CURATED.filter((station) => station.name.toLowerCase().includes(trimmed.toLowerCase()))
+			: [];
+		const curatedNames = new Set(curated.map((station) => station.name.toLowerCase()));
+
 		try {
-			const stations = await this.plugin.directory.search({
+			const { stations } = await this.plugin.directory.search({
 				query: trimmed,
 				country: this.plugin.settings.country,
+				scope: this.plugin.settings.scope,
+				minBitrate: this.plugin.settings.minBitrate,
 				limit: 24,
 			});
-			return token === this.token ? stations : [];
+			if (token !== this.token) return [];
+			const rest = stations.filter((station) => !curatedNames.has(station.name.toLowerCase()));
+			return [...curated, ...rest].slice(0, this.limit);
 		} catch {
-			return [];
+			return token === this.token ? curated : [];
 		}
 	}
 

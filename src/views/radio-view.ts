@@ -1,6 +1,8 @@
 import { ItemView, setIcon, type WorkspaceLeaf } from "obsidian";
 import type BerryRadioPlugin from "../main";
+import { CURATED } from "../curated";
 import { CATEGORIES, describeStation } from "../labels";
+import { groupByLanguage } from "../query";
 import { COUNTRIES } from "../settings";
 import type { ListMode, PlayerState, Station } from "../types";
 import { renderArtwork } from "../ui/artwork";
@@ -19,6 +21,7 @@ export class RadioView extends ItemView {
 	private stations: Station[] = [];
 	private status: "idle" | "loading" | "error" = "idle";
 	private errorMessage = "";
+	private relaxed = false;
 
 	private searchEl!: HTMLInputElement;
 	private chipsEl!: HTMLElement;
@@ -105,13 +108,17 @@ export class RadioView extends ItemView {
 		this.searchEl.addEventListener("input", () => this.onSearchInput());
 
 		const country = tools.createEl("select", { cls: "br-country" });
+		// 「全球」是搜索范围开关，不是清空地区：切回具体国家时原来选的地区还在
+		const globalOption = country.createEl("option", { text: "全球" });
+		globalOption.value = "";
+		globalOption.selected = this.plugin.settings.scope === "global";
 		for (const [code, label] of COUNTRIES) {
 			const option = country.createEl("option", { text: label });
 			option.value = code;
-			if (code === this.plugin.settings.country) option.selected = true;
+			option.selected = this.plugin.settings.scope === "country" && code === this.plugin.settings.country;
 		}
 		country.addEventListener("change", () => {
-			void this.onCountryChange(country.value);
+			void this.onScopeChange(country.value);
 		});
 
 		this.chipsEl = root.createDiv({ cls: "br-chips" });
@@ -149,6 +156,12 @@ export class RadioView extends ItemView {
 			this.renderChips();
 			void this.fetchStations();
 		});
+		add("精选", this.mode === "curated", () => {
+			this.mode = "curated";
+			this.tag = "";
+			this.renderChips();
+			void this.fetchStations();
+		});
 		add("收藏", this.mode === "favorites", () => {
 			this.mode = "favorites";
 			this.renderChips();
@@ -181,8 +194,13 @@ export class RadioView extends ItemView {
 		}, 250);
 	}
 
-	private async onCountryChange(code: string): Promise<void> {
-		this.plugin.settings.country = code;
+	private async onScopeChange(code: string): Promise<void> {
+		if (code === "") {
+			this.plugin.settings.scope = "global";
+		} else {
+			this.plugin.settings.scope = "country";
+			this.plugin.settings.country = code;
+		}
 		this.plugin.directory.clear();
 		await this.plugin.saveSettings();
 		await this.fetchStations();
@@ -190,6 +208,14 @@ export class RadioView extends ItemView {
 
 	private async fetchStations(): Promise<void> {
 		const token = ++this.token;
+		this.relaxed = false;
+
+		if (this.mode === "curated") {
+			this.stations = [...CURATED];
+			this.status = "idle";
+			this.renderList();
+			return;
+		}
 
 		if (this.mode === "favorites" || this.mode === "recent") {
 			this.stations = this.mode === "favorites" ? this.plugin.store.favorites : this.plugin.store.recent;
@@ -202,14 +228,17 @@ export class RadioView extends ItemView {
 		this.renderList();
 
 		try {
-			const stations = await this.plugin.directory.search({
+			const { stations, relaxed } = await this.plugin.directory.search({
 				query: this.query,
 				country: this.plugin.settings.country,
+				scope: this.plugin.settings.scope,
+				minBitrate: this.plugin.settings.minBitrate,
 				tag: this.tag,
 				limit: 60,
 			});
 			if (token !== this.token) return;
 			this.stations = stations;
+			this.relaxed = relaxed;
 			this.status = "idle";
 			this.renderList();
 		} catch (error) {
@@ -237,7 +266,28 @@ export class RadioView extends ItemView {
 			return;
 		}
 
-		this.stations.forEach((station, index) => this.buildRow(station, index));
+		if (this.relaxed && this.mode === "browse") {
+			this.listEl.createDiv({
+				cls: "br-hint",
+				text: `没有找到 ${this.plugin.settings.minBitrate}kbps 以上的电台，已放宽限制`,
+			});
+		}
+
+		// 中文台与国际台分段显示，中文在前。行必须带回它在 this.stations 里的原始下标，
+		// 否则分组后点某一行会播到另一段里去。
+		const groups = groupByLanguage(this.stations);
+		for (const group of groups) {
+			this.listEl.createDiv({ cls: "br-group", text: group.label });
+			for (const entry of group.entries) this.buildRow(entry.station, entry.index);
+		}
+
+		if (this.mode === "curated" && !groups.some((group) => group.label === "中文")) {
+			this.listEl.createDiv({
+				cls: "br-hint",
+				text: "中文电台目前最高 128kbps，切到「全部」按目录查看",
+			});
+		}
+
 		this.refreshActiveRows(this.plugin.player.snapshot());
 	}
 

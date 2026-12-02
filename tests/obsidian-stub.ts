@@ -32,6 +32,15 @@ export class ItemView {}
 // 注意：obsidian 模块并不导出 createFragment（宿主上它是全局函数）。
 // 这里刻意不提供，任何 import { createFragment } from "obsidian" 都会在测试期暴露。
 
-export async function requestUrl(): Promise<{ json: unknown }> {
-	return { json: [] };
+export const __requests: string[] = [];
+let handler: ((url: string) => unknown) | null = null;
+
+/** 让测试接管 requestUrl 的响应；传 null 恢复默认的空数组。 */
+export function __setHandler(fn: ((url: string) => unknown) | null): void {
+	handler = fn;
+}
+
+export async function requestUrl(params: { url: string }): Promise<{ json: unknown }> {
+	__requests.push(params.url);
+	return { json: handler ? handler(params.url) : [] };
 }

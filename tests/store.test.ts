@@ -64,4 +64,24 @@ describe("sanitizeStore", () => {
 	it("输入不是对象时返回空结构", () => {
 		expect(sanitizeStore(null)).toEqual({ favorites: [], recent: [] });
 	});
+
+	it("旧版条目缺 language 与 source 时补齐默认值", () => {
+		// 0.9.2 持久化的收藏没有这两个字段，读回来必须可用
+		const legacy = {
+			id: "a",
+			name: "中国之声",
+			url: "https://example.com/a.mp3",
+			tags: [],
+			codec: "MP3",
+			bitrate: 0,
+			country: "China",
+			isHls: false,
+			ok: true,
+			clicks: 1,
+		};
+		const data = sanitizeStore({ favorites: [legacy], recent: [legacy] });
+		expect(data.favorites[0]?.language).toBe("");
+		expect(data.favorites[0]?.source).toBe("directory");
+		expect(data.recent[0]?.language).toBe("");
+	});
 });
