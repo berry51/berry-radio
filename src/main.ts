@@ -11,7 +11,7 @@ import {
 	mergeSettings,
 	type BerryRadioSettings,
 } from "./settings";
-import { buildBlockSource, normalizeQuery } from "./query";
+import { buildBlockSource, normalizeQuery, shouldResolveMirror } from "./query";
 import {
 	EMPTY_STORE,
 	isFavorite as isFavoriteInStore,
@@ -210,6 +210,12 @@ export default class BerryRadioPlugin extends Plugin {
 
 	/** 播放一整台电台（带同名多源回退），状态栏切台用。 */
 	async playStation(station: Station): Promise<void> {
+		// 精选台用核验过的地址，回目录找同名台只会换成低码率的那一个
+		if (!shouldResolveMirror(station)) {
+			await this.playStationCandidates([station]);
+			return;
+		}
+
 		let list: Station[] = [station];
 		try {
 			const candidates = await this.directory.resolveCandidates(station.name, this.settings.country);

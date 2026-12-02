@@ -135,6 +135,17 @@ describe("RadioBlock 渲染", () => {
 			expect(container.textContent).toContain("无法连接电台目录");
 		});
 	});
+
+	it("台名命中精选源时不请求目录", async () => {
+		const host = makeHost([station()]);
+		const { container } = mount("SomaFM Groove Salad", host);
+
+		await vi.waitFor(() => {
+			expect(container.querySelector(".berry-radio")?.getAttribute("data-state")).toBe("ready");
+		});
+		expect(host.directory.resolveCandidates).not.toHaveBeenCalled();
+		expect(container.textContent).toContain("256kbps");
+	});
 });
 
 describe("RadioBlock 与播放器联动", () => {
