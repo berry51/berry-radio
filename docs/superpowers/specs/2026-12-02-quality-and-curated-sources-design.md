@@ -101,8 +101,9 @@ minBitrate: number;            // 0 = 不限
 
 行为：
 
-- `minBitrate > 0`：请求 `order=bitrate&reverse=true`，`limit` 取 `max(limit * 3, 120)`，客户端过滤后再按 `rankCandidates` 重排，截到 `limit`。
-- `minBitrate === 0`：维持现状（`order=clickcount`）。
+- **一律按热度取窗口**（`order=clickcount`）。不得按码率排序：实测全球按原始码率倒序的前 180 条**全部**是把 bps 当 kbps 上报的台（512000/128000）与电视伴音（2560/10000），真实的高码率音乐台反而进不了窗口。码率只用于客户端打分与过滤。
+- 设了下限时把窗口放大到 `max(limit * 3, 180)`，保证过滤后仍有足够的样本。
+- **全球模式并入默认地区**：先取全球窗口，再用 `countrycode` 取一次默认地区窗口，合并去重。原因是中文台在全世界范围里排不进前几十（实测全球热度前 180 里只有 8 台中文台，按打分排完只剩 2 台在前 60），不并进来「中文」段会长期为空。
 - **码率未知不排除**：过滤条件写成 `bitrate === 0 || bitrate >= minBitrate`。理由：`bitrate = 0` 表示"目录不知道"，不等于"低码率"；CN 区 423/500 台属于这一类，其中包含中国之声这类主力台。它们按质量分 0 沉到列表底部，但始终可见。
 - 兜底：过滤后少于 5 条时，用 `minBitrate = 0` 重取一次，返回 `relaxed: true`。
 - 缓存 key 加入 `scope` 与 `minBitrate`。

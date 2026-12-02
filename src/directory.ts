@@ -101,23 +101,26 @@ export class RadioDirectory {
 		const cached = this.cache.get(key);
 		if (cached && Date.now() - cached.at < CACHE_TTL) return cached.result;
 
-		const params = new URLSearchParams({
-			hidebroken: "true",
-			reverse: "true",
-			// 设了码率下限就按码率倒序并放大抓取量，否则维持按热度
-			order: minBitrate > 0 ? "bitrate" : "clickcount",
-			limit: String(minBitrate > 0 ? Math.max(limit * 3, 120) : limit),
-		});
-		if (useCountry) params.set("countrycode", country);
-		if (query) params.set("name", query.slice(0, 80));
-		if (tag) {
-			params.set("tag", tag);
-			params.set("tagExact", "true");
-		}
+		const windowSize = minBitrate > 0 ? Math.max(limit * 3, 180) : limit;
 
-		const payload = await this.request(`/stations/search?${params.toString()}`);
-		let stations = this.normalize(payload);
-		let relaxed = false;
+		// 一律按热度取窗口。按码率排序会把 bps 当 kbps 上报的台（512000）和
+		// 电视伴音顶到最前——实测全球按码率倒序的前 180 条全部是这类虚标值，
+		// 真实的高码率音乐台反而进不来。热度窗口里既有多样的高音质台，
+		// 也有码率为 0 的中文台。
+		let stations = await this.fetchWindow({ query, tag, country, useCountry, limit: windowSize });
+
+		// 全球模式下并入默认地区：中文台在全世界范围里排不进前几十，
+		// 不并进来「中文」段就会长期为空。
+		if (!useCountry && country.length > 0) {
+			const local = await this.fetchWindow({
+				query,
+				tag,
+				country,
+				useCountry: true,
+				limit: Math.max(limit, 60),
+			});
+			stations = rankCandidates([...stations, ...local]);
+		}
 
 		if (minBitrate > 0) {
 			// 码率 0 是「目录不知道」，不是「低码率」，因此不参与过滤
@@ -133,9 +136,34 @@ export class RadioDirectory {
 			stations = stations.slice(0, limit);
 		}
 
-		const result: SearchResult = { stations, relaxed };
+		const result: SearchResult = { stations, relaxed: false };
 		this.cache.set(key, { at: Date.now(), result });
 		return result;
+	}
+
+	/** 取一个热度窗口，返回已归一、去重、排序的候选。 */
+	private async fetchWindow(options: {
+		query: string;
+		tag: string;
+		country: string;
+		useCountry: boolean;
+		limit: number;
+	}): Promise<Station[]> {
+		const params = new URLSearchParams({
+			hidebroken: "true",
+			order: "clickcount",
+			reverse: "true",
+			limit: String(options.limit),
+		});
+		if (options.useCountry) params.set("countrycode", options.country);
+		if (options.query) params.set("name", options.query.slice(0, 80));
+		if (options.tag) {
+			params.set("tag", options.tag);
+			params.set("tagExact", "true");
+		}
+
+		const payload = await this.request(`/stations/search?${params.toString()}`);
+		return this.normalize(payload);
 	}
 
 	/**

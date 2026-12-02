@@ -138,6 +138,11 @@ describe("isChineseStation", () => {
 		expect(isChineseStation({ language: "", country: "", name: "上海经典音乐广播" })).toBe(true);
 		expect(isChineseStation({ language: "", country: "The United States Of America", name: "KEXP" })).toBe(false);
 	});
+
+	it("旧版数据缺 language 字段时不抛错", () => {
+		const legacy = { language: undefined as unknown as string, country: "", name: "KEXP" };
+		expect(isChineseStation(legacy)).toBe(false);
+	});
 });
 
 describe("groupByLanguage", () => {

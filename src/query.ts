@@ -38,7 +38,8 @@ const CJK = /[\u4e00-\u9fa5]/;
  * 因此按 language → 国家 → 台名含汉字 三级兜底。
  */
 export function isChineseStation(station: Pick<Station, "language" | "country" | "name">): boolean {
-	const language = station.language.toLowerCase();
+	// 0.9.2 存下来的收藏没有 language 字段，读回来是 undefined
+	const language = (station.language ?? "").toLowerCase();
 	if (language.includes("chinese") || language.includes("cantonese")) return true;
 	if (CHINESE_COUNTRIES.some((country) => station.country.includes(country))) return true;
 	return CJK.test(station.name);

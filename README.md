@@ -19,7 +19,7 @@ Berry Radio turns the [radio-browser.info](https://www.radio-browser.info/) dire
 - **Reliable stream selection.** The same station often has several mirrors. Candidates are ordered by playability (verified first, direct MP3/AAC before HLS, HTTPS before HTTP, then bitrate, then popularity), and up to three sources are tried in turn.
 - **Curated high-bitrate stations.** 30 hand-verified streams (up to 320 kbps) are bundled in the plugin, so they load without a directory request and stay listed offline.
 - **Bitrate floor.** Hide anything below 96 / 128 / 192 / 320 kbps. Stations whose bitrate the directory does not know are kept, so a region's main stations never vanish.
-- **Chinese and international, kept apart.** Every list is split into two sections, Chinese first.
+- **Chinese and international, kept apart.** Every list is split into two sections, Chinese first. In global mode your own region is merged in, so the Chinese section does not empty out.
 - **Honest, minimal interface.** Square shapes only, one brand color, hairline separators, and no decorative glow.
 
 ## Screenshots
@@ -94,7 +94,7 @@ npm test           # unit and DOM tests
 
 列表默认只列「全球」范围、128kbps 以上的电台。这一版把三件事拆开，各自可控：
 
-- **搜索范围**：全球（默认）/ 仅默认地区。切到具体国家不会清空你选的地区，切回「全球」时它还在。
+- **搜索范围**：全球（默认）/ 仅默认地区。「全球」是全世界**加上**你所在的地区再合并分段，所以中文段不会空；切到具体国家不会清空你选的地区，切回「全球」时它还在。
 - **最低码率**：不限 / 96 / 128 / 192 / 320。**码率未知的台不受限制**——目录里大量中文台的码率是空的，硬卡会把它们整片清掉。
 - **精选**：内置 30 台人工核验过的高码率电台（最高 320kbps），不走目录接口，断网也能列出。从精选里选中的台不会被回退成同名的低码率台。
 - **中文 / 国际分组**：每种模式下列表都分两段，中文在前。中文侧目前没有 192kbps 以上的源，最高只有 128kbps，因此精选里没有中文台——这是目录的现实，不是被过滤掉了。

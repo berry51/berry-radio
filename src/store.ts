@@ -31,8 +31,20 @@ export function sanitizeStore(value: unknown): StoreData {
 	if (typeof value !== "object" || value === null) return { favorites: [], recent: [] };
 	const source = value as Partial<StoreData>;
 	return {
-		favorites: Array.isArray(source.favorites) ? source.favorites.filter(isStation) : [],
-		recent: Array.isArray(source.recent) ? source.recent.filter(isStation) : [],
+		favorites: Array.isArray(source.favorites) ? source.favorites.filter(isStation).map(normalize) : [],
+		recent: Array.isArray(source.recent) ? source.recent.filter(isStation).map(normalize) : [],
+	};
+}
+
+/**
+ * 0.10.0 给 Station 加了 language 与 source，旧版本存下来的收藏里没有这两个字段。
+ * 不补的话，读回来就是 undefined，分组时会在 `.toLowerCase()` 上抛错。
+ */
+function normalize(station: Station): Station {
+	return {
+		...station,
+		language: typeof station.language === "string" ? station.language : "",
+		source: station.source === "curated" ? "curated" : "directory",
 	};
 }
 
