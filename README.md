@@ -16,7 +16,10 @@ Berry Radio turns the [radio-browser.info](https://www.radio-browser.info/) dire
 - **Player card in notes.** Write a `radio` code block, the station name goes inside, and you get a player that stays in your prose.
 - **Category filter.** Music, news, traffic, talk, sports, culture and more, mapped from the directory's raw tags into readable Chinese categories.
 - **Status bar control.** It stays visible whether or not something is playing, and switching stations happens in a menu overlay, so the current note is never navigated away from.
-- **Reliable stream selection.** The same station often has several mirrors. Candidates are ordered by playability (verified first, direct MP3/AAC before HLS, HTTPS before HTTP, then popularity), and up to three sources are tried in turn.
+- **Reliable stream selection.** The same station often has several mirrors. Candidates are ordered by playability (verified first, direct MP3/AAC before HLS, HTTPS before HTTP, then bitrate, then popularity), and up to three sources are tried in turn.
+- **Curated high-bitrate stations.** 30 hand-verified streams (up to 320 kbps) are bundled in the plugin, so they load without a directory request and stay listed offline.
+- **Bitrate floor.** Hide anything below 96 / 128 / 192 / 320 kbps. Stations whose bitrate the directory does not know are kept, so a region's main stations never vanish.
+- **Chinese and international, kept apart.** Every list is split into two sections, Chinese first.
 - **Honest, minimal interface.** Square shapes only, one brand color, hairline separators, and no decorative glow.
 
 ## Screenshots
@@ -86,6 +89,17 @@ npm test           # unit and DOM tests
 点左侧功能区（ribbon）的电台图标 = 在主区域打开**独立页面**；命令面板另有「打开电台面板（右侧栏）」。
 
 三处共享同一个播放实例与同一份状态，任一入口操作，其余两处立即同步。设置里可逐项开关，也可只留一种。
+
+### 音质与精选
+
+列表默认只列「全球」范围、128kbps 以上的电台。这一版把三件事拆开，各自可控：
+
+- **搜索范围**：全球（默认）/ 仅默认地区。切到具体国家不会清空你选的地区，切回「全球」时它还在。
+- **最低码率**：不限 / 96 / 128 / 192 / 320。**码率未知的台不受限制**——目录里大量中文台的码率是空的，硬卡会把它们整片清掉。
+- **精选**：内置 30 台人工核验过的高码率电台（最高 320kbps），不走目录接口，断网也能列出。从精选里选中的台不会被回退成同名的低码率台。
+- **中文 / 国际分组**：每种模式下列表都分两段，中文在前。中文侧目前没有 192kbps 以上的源，最高只有 128kbps，因此精选里没有中文台——这是目录的现实，不是被过滤掉了。
+
+> 升级提示：0.10.0 起默认搜索范围由「仅默认地区」改为「全球」，默认最低码率 128kbps。两项都能在设置里一键改回。
 
 ### 安装
 
