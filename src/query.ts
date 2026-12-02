@@ -44,15 +44,26 @@ export function isChineseStation(station: Pick<Station, "language" | "country" |
 	return CJK.test(station.name);
 }
 
-/** 中文在前、国际在后，两段各自保持原有相对顺序。 */
-export function splitByLanguage(stations: Station[]): { chinese: Station[]; intl: Station[] } {
-	const chinese: Station[] = [];
-	const intl: Station[] = [];
-	for (const station of stations) {
-		if (isChineseStation(station)) chinese.push(station);
-		else intl.push(station);
-	}
-	return { chinese, intl };
+export interface StationGroup {
+	label: string;
+	entries: Array<{ station: Station; index: number }>;
+}
+
+/**
+ * 按语言分段，中文在前，空段不出现。每条都带回它在原数组里的下标——
+ * 列表分组后仍要用原下标点播，否则点中文段某行会播到国际段去。
+ */
+export function groupByLanguage(stations: Station[]): StationGroup[] {
+	const chinese: StationGroup["entries"] = [];
+	const intl: StationGroup["entries"] = [];
+	stations.forEach((station, index) => {
+		(isChineseStation(station) ? chinese : intl).push({ station, index });
+	});
+
+	const groups: StationGroup[] = [];
+	if (chinese.length > 0) groups.push({ label: "中文", entries: chinese });
+	if (intl.length > 0) groups.push({ label: "国际", entries: intl });
+	return groups;
 }
 
 /**

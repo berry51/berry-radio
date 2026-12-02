@@ -9,8 +9,8 @@ import {
 	normalizeBitrate,
 	normalizeQuery,
 	rankCandidates,
+	groupByLanguage,
 	shouldResolveMirror,
-	splitByLanguage,
 } from "../src/query";
 import type { Station } from "../src/types";
 
@@ -140,13 +140,24 @@ describe("isChineseStation", () => {
 	});
 });
 
-describe("splitByLanguage", () => {
-	it("中文在前、各自保持原有相对顺序", () => {
+describe("groupByLanguage", () => {
+	it("中文在前、各自保持原有相对顺序，并带回原始下标", () => {
 		const a = station({ id: "a", name: "KEXP", country: "United States" });
 		const b = station({ id: "b", name: "中国之声", language: "chinese" });
 		const c = station({ id: "c", name: "NTS", country: "United Kingdom" });
 		const d = station({ id: "d", name: "广东音乐之声" });
-		expect(splitByLanguage([a, b, c, d])).toEqual({ chinese: [b, d], intl: [a, c] });
+
+		const groups = groupByLanguage([a, b, c, d]);
+
+		expect(groups.map((group) => group.label)).toEqual(["中文", "国际"]);
+		expect(groups[0].entries.map((entry) => entry.station.id)).toEqual(["b", "d"]);
+		expect(groups[0].entries.map((entry) => entry.index)).toEqual([1, 3]);
+		expect(groups[1].entries.map((entry) => entry.index)).toEqual([0, 2]);
+	});
+
+	it("空的一段不出现", () => {
+		const groups = groupByLanguage([station({ id: "a", name: "KEXP", country: "United States" })]);
+		expect(groups.map((group) => group.label)).toEqual(["国际"]);
 	});
 });
 
